@@ -71,4 +71,4 @@ Demo password for all seeded evaluation accounts: `Brindhavanam@2026` (see `/log
    - `JWT_SECRET` — a strong random secret string
    - `CLIENT_ORIGIN` — `*` or your Vercel domain (`https://your-project.vercel.app`)
    - `NODE_ENV` — `production`
-3. Deploy: `vercel.json` builds both `server/dist` and `client/dist`, routes `/api/*` to the serverless Express entrypoint (`api/index.ts`), and auto-initializes the 36-table PostgreSQL schema and baseline seed on first cold start.
+3. Deploy: `vercel.json` builds both `server/dist` and `client/dist`, routes `/api/*` to the serverless Express entrypoint (`api/index.mjs`), and auto-initializes the 36-table PostgreSQL schema and baseline seed on first cold start.
