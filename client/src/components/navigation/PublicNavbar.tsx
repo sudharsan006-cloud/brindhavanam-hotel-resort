@@ -34,8 +34,8 @@ export function PublicNavbar({ transparent = false }: { transparent?: boolean })
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-colors ${
         transparent
-          ? 'border-b border-ivory/10 bg-charcoal-obsidian/65 backdrop-blur-md'
-          : 'border-b border-ivory/10 bg-charcoal-obsidian/92 backdrop-blur-md'
+          ? 'border-b border-ivory/10 bg-charcoal-obsidian/70 backdrop-blur-md'
+          : 'border-b border-ivory/15 bg-charcoal-obsidian/95 backdrop-blur-md'
       }`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
