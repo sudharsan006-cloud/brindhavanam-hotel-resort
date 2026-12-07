@@ -1,0 +1,19 @@
+:root {
+  --color-forest: #14281d;
+  --color-forest-deep: #0c1912;
+  --color-forest-soft: #1e3a2b;
+  --color-ivory: #f7f4ec;
+  --color-ivory-warm: #efeae0;
+  --color-ivory-paper: #fbf9f4;
+  --color-charcoal: #161917;
+  --color-obsidian: #0c0f0d;
+  --color-gold: #c8a464;
+  --color-gold-light: #dfc38c;
+  --color-stone: #d8d1c4;
+  --color-wood: #7c583b;
+  --color-sunset: #d99b66;
+
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}

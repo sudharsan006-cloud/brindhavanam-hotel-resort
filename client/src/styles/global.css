@@ -1,0 +1,42 @@
+@import './designSystem.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: auto;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+}
+
+/* Custom architectural scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0c0f0d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2f4236;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c8a464;
+}
+
+.architectural-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(200, 164, 100, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(200, 164, 100, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
