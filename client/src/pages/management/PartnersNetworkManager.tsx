@@ -99,6 +99,19 @@ export function PartnersNetworkManager({
 
       {mode === 'partners' && (
         <div className="space-y-4">
+          {user && ['partner_owner', 'admin'].includes(user.roleCode) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/30 bg-forest-deep p-4 text-xs">
+              <div>
+                <p className="font-mono text-[10px] uppercase text-gold">Property Owner Membership Controls</p>
+                <p className="mt-1 text-stone">
+                  Manage date-specific availability blocks, Available ↔ Not Available toggles, and private ownership documents in the Owner Portal.
+                </p>
+              </div>
+              <a href="/owner/dashboard" className="rounded-full bg-gold px-4 py-2 font-semibold text-charcoal-obsidian">
+                Open Owner Availability Dashboard →
+              </a>
+            </div>
+          )}
           {properties.map((p) => (
             <div key={p.id} className="rounded-2xl border border-ivory/10 bg-charcoal p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-3">

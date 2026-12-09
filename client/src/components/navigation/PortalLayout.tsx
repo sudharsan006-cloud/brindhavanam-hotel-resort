@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { formatStakeholderLabel } from '../../utils/formatters';
 
 export interface PortalNavItem {
   to: string;
@@ -36,37 +37,53 @@ export interface PortalNavItem {
   roles?: string[];
 }
 
+const INTERNAL_STAFF_ROLES = [
+  'admin',
+  'front_office',
+  'housekeeping',
+  'fb_staff',
+  'concierge',
+  'finance',
+  'marketing',
+  'operator',
+];
+
 export const GUEST_NAV_ITEMS: PortalNavItem[] = [
   { to: '/guest', label: 'Guest Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/guest/membership', label: 'My Membership & Card', icon: Award },
   { to: '/guest/profile', label: 'Guest Profile', icon: UserCheck },
   { to: '/guest/bookings', label: 'My Bookings', icon: CalendarCheck },
   { to: '/guest/services', label: 'My Services', icon: Sparkles },
   { to: '/guest/service-requests', label: 'Service Requests', icon: ClipboardList },
   { to: '/guest/feedback', label: 'Feedback & Reviews', icon: MessageSquare },
-  { to: '/guest/loyalty', label: 'Loyalty & Referrals', icon: Award },
+  { to: '/guest/loyalty', label: 'Loyalty & Referrals', icon: HeartHandshake },
 ];
 
 export const MANAGEMENT_NAV_ITEMS: PortalNavItem[] = [
-  { to: '/manage', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/manage/reservations', label: 'Reservations', icon: CalendarCheck },
-  { to: '/manage/rooms', label: 'Rooms', icon: BedDouble },
-  { to: '/manage/room-categories', label: 'Room Categories', icon: Home },
-  { to: '/manage/guests', label: 'Guests', icon: Users },
-  { to: '/manage/front-office', label: 'Front Office', icon: UserCheck },
-  { to: '/manage/housekeeping', label: 'Housekeeping', icon: Sparkles },
-  { to: '/manage/maintenance', label: 'Maintenance', icon: Wrench },
-  { to: '/manage/fb', label: 'Food & Beverage', icon: ChefHat },
-  { to: '/manage/events', label: 'Events & Banquets', icon: Activity },
-  { to: '/manage/experiences', label: 'Leisure & Experiences', icon: Compass },
-  { to: '/manage/packages', label: 'Packages', icon: Package },
-  { to: '/manage/ancillary', label: 'Ancillary Services', icon: ClipboardList },
-  { to: '/manage/partners', label: 'Partner Properties', icon: Building2 },
-  { to: '/manage/owners', label: 'Property Owners', icon: HeartHandshake },
-  { to: '/manage/aggregators', label: 'Aggregators', icon: Users },
-  { to: '/manage/leads', label: 'Leads', icon: ClipboardList },
-  { to: '/manage/feedback', label: 'Feedback', icon: MessageSquare },
-  { to: '/manage/marketing', label: 'Marketing', icon: Megaphone },
-  { to: '/manage/analytics', label: 'Analytics', icon: FileBarChart2 },
+  { to: '/manage', label: 'Dashboard', icon: LayoutDashboard, end: true, roles: INTERNAL_STAFF_ROLES },
+  { to: '/manage/memberships', label: 'Memberships Hub', icon: Award, roles: ['admin', 'finance', 'marketing', 'front_office', 'concierge', 'operator'] },
+  { to: '/owner/dashboard', label: 'Owner Availability Portal', icon: Building2, roles: ['admin', 'partner_owner'] },
+  { to: '/investor/dashboard', label: 'Investor Portal', icon: FileBarChart2, roles: ['admin', 'investor'] },
+  { to: '/guest/membership', label: 'My Guest Membership', icon: Sparkles, roles: ['member_standard', 'member_gold', 'member_premium'] },
+  { to: '/manage/reservations', label: 'Reservations', icon: CalendarCheck, roles: ['admin', 'front_office', 'operator'] },
+  { to: '/manage/rooms', label: 'Rooms', icon: BedDouble, roles: INTERNAL_STAFF_ROLES },
+  { to: '/manage/room-categories', label: 'Room Categories', icon: Home, roles: INTERNAL_STAFF_ROLES },
+  { to: '/manage/guests', label: 'Guests CRM', icon: Users, roles: ['admin', 'front_office', 'concierge', 'marketing', 'operator'] },
+  { to: '/manage/front-office', label: 'Front Office', icon: UserCheck, roles: ['admin', 'front_office', 'operator'] },
+  { to: '/manage/housekeeping', label: 'Housekeeping', icon: Sparkles, roles: ['admin', 'housekeeping', 'front_office'] },
+  { to: '/manage/maintenance', label: 'Maintenance', icon: Wrench, roles: ['admin', 'housekeeping', 'front_office'] },
+  { to: '/manage/fb', label: 'Food & Beverage', icon: ChefHat, roles: ['admin', 'fb_staff'] },
+  { to: '/manage/events', label: 'Events & Banquets', icon: Activity, roles: ['admin', 'fb_staff', 'marketing'] },
+  { to: '/manage/experiences', label: 'Leisure & Experiences', icon: Compass, roles: ['admin', 'concierge'] },
+  { to: '/manage/packages', label: 'Packages', icon: Package, roles: ['admin', 'marketing'] },
+  { to: '/manage/ancillary', label: 'Ancillary Services', icon: ClipboardList, roles: ['admin', 'concierge', 'housekeeping'] },
+  { to: '/manage/partners', label: 'Partner Properties', icon: Building2, roles: ['admin', 'marketing', 'front_office', 'partner_owner', 'aggregator'] },
+  { to: '/manage/owners', label: 'Property Owners', icon: HeartHandshake, roles: ['admin', 'marketing', 'front_office'] },
+  { to: '/manage/aggregators', label: 'Aggregators', icon: Users, roles: ['admin', 'marketing'] },
+  { to: '/manage/leads', label: 'Leads', icon: ClipboardList, roles: ['admin', 'marketing', 'concierge', 'front_office'] },
+  { to: '/manage/feedback', label: 'Feedback', icon: MessageSquare, roles: ['admin', 'concierge', 'marketing'] },
+  { to: '/manage/marketing', label: 'Marketing', icon: Megaphone, roles: ['admin', 'marketing'] },
+  { to: '/manage/analytics', label: 'Analytics', icon: FileBarChart2, roles: INTERNAL_STAFF_ROLES },
   { to: '/manage/reports', label: 'Financial Reports', icon: DollarSign, roles: ['admin', 'finance', 'investor'] },
   { to: '/manage/staff', label: 'Staff & Roles', icon: Users, roles: ['admin', 'front_office', 'finance'] },
   { to: '/manage/settings', label: 'Settings', icon: Settings, roles: ['admin'] },
@@ -86,21 +103,36 @@ export function PortalLayout({
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const heldRoles = new Set([user?.roleCode, ...(user?.roles ?? [])].filter(Boolean));
   const visibleItems = navItems.filter(
     (item) =>
       !item.roles ||
       !user ||
-      user.roleCode === 'admin' ||
-      item.roles.includes(user.roleCode)
+      heldRoles.has('admin') ||
+      item.roles.some((r) => heldRoles.has(r))
   );
+
+  const portalLabel = heldRoles.has('partner_owner') && !heldRoles.has('admin')
+    ? 'Owner Portal'
+    : heldRoles.has('investor') && !heldRoles.has('admin')
+    ? 'Investor Portal'
+    : navItems === GUEST_NAV_ITEMS
+    ? 'Guest Club Portal'
+    : 'Operations & Management';
 
   return (
     <div className="flex min-h-screen bg-charcoal-obsidian text-ivory">
-      {/* Sidebar */}
+      {/* Sticky full-height sidebar on lg+, clean toggleable drawer on mobile */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+        />
+      )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r border-gold/15 bg-forest-deep transition-transform lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`${
+          sidebarOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden lg:sticky lg:top-0 lg:flex lg:h-screen'
+        } w-64 shrink-0 flex-col border-r border-gold/15 bg-forest-deep`}
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b border-ivory/10 px-5 py-4">
@@ -108,14 +140,15 @@ export function PortalLayout({
               <span className="font-serif text-lg font-semibold tracking-[0.12em] text-ivory">
                 BRINDHAVANAM
               </span>
-              <span className="block font-mono text-[9px] uppercase tracking-[0.26em] text-gold">
-                {subtitle}
+              <span className="block font-mono text-[9px] uppercase tracking-[0.22em] text-gold">
+                {portalLabel}
               </span>
             </Link>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               className="rounded p-1 text-stone lg:hidden"
+              aria-label="Close sidebar"
             >
               <X className="h-5 w-5" />
             </button>
@@ -145,7 +178,7 @@ export function PortalLayout({
             })}
           </nav>
 
-          <div className="border-t border-ivory/10 p-4 text-xs">
+          <div className="shrink-0 border-t border-ivory/10 bg-forest-deep p-4 text-xs">
             <p className="font-medium text-ivory">{user?.fullName}</p>
             <p className="font-mono text-[10px] uppercase tracking-wider text-gold-light">
               {user?.roleName}
@@ -172,31 +205,38 @@ export function PortalLayout({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-ivory/10 bg-charcoal-obsidian/90 px-4 py-3 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-ivory/10 bg-charcoal-obsidian/95 px-4 py-3 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
+              aria-label="Open menu"
               className="rounded-lg border border-ivory/20 p-2 text-ivory lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div>
-              <h1 className="font-serif text-xl font-semibold text-ivory sm:text-2xl">
+            <div className="min-w-0">
+              <h1 className="truncate font-serif text-xl font-semibold text-ivory sm:text-2xl">
                 {title}
               </h1>
-              <p className="text-[11px] text-stone/80">{subtitle}</p>
+              <p className="truncate text-[11px] text-stone/80">{subtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex shrink-0 items-center gap-2 text-xs">
+            <Link
+              to="/membership"
+              className="hidden rounded-full border border-ivory/15 px-3 py-1 text-stone hover:border-gold hover:text-ivory md:inline-block"
+            >
+              Membership
+            </Link>
             <Link
               to="/rooms"
-              className="hidden rounded-full border border-ivory/15 px-3 py-1 text-stone hover:border-gold hover:text-ivory sm:inline-block"
+              className="rounded-full border border-ivory/15 px-3 py-1 text-stone hover:border-gold hover:text-ivory"
             >
-              Explore Rooms
+              Rooms
             </Link>
-            <span className="rounded-full border border-gold/30 bg-forest/70 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-gold-light">
-              {user?.stakeholderGroup}
+            <span className="hidden rounded-full border border-gold/30 bg-forest/70 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-gold-light sm:inline-block">
+              {formatStakeholderLabel(user?.stakeholderGroup)}
             </span>
           </div>
         </header>

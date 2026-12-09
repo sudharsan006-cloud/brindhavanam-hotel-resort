@@ -12,6 +12,33 @@ export function setAuthToken(token: string | null): void {
   }
 }
 
+export class ApiRequestError extends Error {
+  status: number;
+  fieldErrors?: Record<string, string>;
+
+  constructor(message: string, status: number, fieldErrors?: Record<string, string>) {
+    super(message);
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+export function parseApiErrorPayload(data: any, fallbackStatus: number): ApiRequestError {
+  let fieldErrors: Record<string, string> | undefined;
+  if (data?.fieldErrors && typeof data.fieldErrors === 'object') {
+    fieldErrors = data.fieldErrors;
+  } else if (data?.details && typeof data.details === 'object') {
+    fieldErrors = {};
+    for (const [k, msgs] of Object.entries(data.details)) {
+      if (Array.isArray(msgs) && msgs.length > 0) {
+        fieldErrors[k] = String(msgs[0]);
+      }
+    }
+  }
+  const msg = data?.error || `Request failed (${fallbackStatus})`;
+  return new ApiRequestError(msg, fallbackStatus, fieldErrors);
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
@@ -33,7 +60,7 @@ export async function apiFetch<T>(
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
+    throw parseApiErrorPayload(data, response.status);
   }
   return data as T;
 }

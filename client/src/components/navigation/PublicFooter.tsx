@@ -40,12 +40,14 @@ export function PublicFooter() {
               Network &amp; Portals
             </h3>
             <ul className="space-y-2 text-sm">
+              <li><Link to="/membership" className="hover:text-ivory">Brindhavanam Membership</Link></li>
+              <li><Link to="/membership/compare" className="hover:text-ivory">Compare Pathways</Link></li>
+              <li><Link to="/membership/owner-register" className="hover:text-ivory">Owner Membership</Link></li>
+              <li><Link to="/membership/investor-register" className="hover:text-ivory">Investor Program</Link></li>
+              <li><Link to="/membership/verify" className="hover:text-ivory">Verify Member Card</Link></li>
               <li><Link to="/partner-properties" className="hover:text-ivory">Partner Properties</Link></li>
-              <li><Link to="/destinations" className="hover:text-ivory">Destinations</Link></li>
-              <li><Link to="/partner-register" className="hover:text-ivory">Property Partner Registration</Link></li>
               <li><Link to="/guest" className="hover:text-ivory">Guest Portal</Link></li>
               <li><Link to="/manage" className="hover:text-ivory">Management &amp; BI Portal</Link></li>
-              <li><Link to="/login" className="hover:text-ivory">Login &amp; Registration</Link></li>
             </ul>
           </div>
 

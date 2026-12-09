@@ -4,6 +4,10 @@ import { pool, withTransaction } from '../db/pool.js';
 import { optionalAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { assertRoomBookable, findAvailableRooms } from '../services/availabilityService.js';
+import {
+  evaluateMembershipBenefitsForUser,
+  recordMembershipBenefitUsage,
+} from '../services/membershipBenefitsService.js';
 import { recordAudit } from '../services/auditService.js';
 
 const router = Router();
@@ -51,7 +55,73 @@ const createBookingSchema = z.object({
   channelCode: z.enum(['website', 'ota', 'direct', 'call_center', 'walk_in']).default('website'),
   specialRequests: z.string().max(1500).optional(),
   arrivalEta: z.string().max(60).optional(),
+  promoCode: z.string().max(40).optional(),
+  applyMembershipBenefit: z.boolean().optional().default(true),
   status: z.enum(['pending', 'confirmed']).optional(),
+});
+
+router.post('/quote', optionalAuth, async (req, res) => {
+  try {
+    const roomId = Number(req.body?.roomId);
+    const checkInDate = String(req.body?.checkInDate || '');
+    const checkOutDate = String(req.body?.checkOutDate || '');
+    const promoCode = typeof req.body?.promoCode === 'string' ? req.body.promoCode.trim() : null;
+    if (!roomId || !checkInDate || !checkOutDate) {
+      res.status(400).json({ error: 'roomId, checkInDate, and checkOutDate are required.' });
+      return;
+    }
+    const nights = Math.round((new Date(checkOutDate).getTime() - new Date(checkInDate).getTime()) / 86400000);
+    if (nights <= 0) {
+      res.status(400).json({ error: 'Check-out must be after check-in.' });
+      return;
+    }
+
+    const roomQ = await pool.query(
+      `SELECT id, category_id, nightly_rate, room_name FROM rooms WHERE id = $1`,
+      [roomId]
+    );
+    if (roomQ.rowCount === 0) {
+      res.status(404).json({ error: 'Room not found' });
+      return;
+    }
+    const room = roomQ.rows[0];
+    const baseSubtotal = Number((Number(room.nightly_rate) * nights).toFixed(2));
+    const check = await assertRoomBookable(roomId, checkInDate, checkOutDate);
+
+    let membershipBenefit = null;
+    if (req.user) {
+      membershipBenefit = await evaluateMembershipBenefitsForUser({
+        userId: req.user.id,
+        serviceType: 'room_accommodation',
+        baseAmount: baseSubtotal,
+        categoryId: Number(room.category_id),
+        promoCode,
+        bookingDate: checkInDate,
+      });
+    }
+
+    const discountAmount = membershipBenefit?.discountAmount ?? 0;
+    const netSubtotal = Number(Math.max(0, baseSubtotal - discountAmount).toFixed(2));
+    const settingsRes = await pool.query(`SELECT value FROM business_settings WHERE key = 'tax_rate_percent'`);
+    const taxRate = Number(settingsRes.rows[0]?.value?.rate ?? 12);
+    const taxAmount = Number(((netSubtotal * taxRate) / 100).toFixed(2));
+
+    res.json({
+      available: check.ok,
+      unavailableReason: check.reason ?? null,
+      nights,
+      baseSubtotal,
+      discountAmount,
+      netSubtotal,
+      taxRate,
+      taxAmount,
+      grandTotal: Number((netSubtotal + taxAmount).toFixed(2)),
+      membershipBenefit,
+    });
+  } catch (err) {
+    console.error('Booking quote error:', err);
+    res.status(500).json({ error: 'Unable to calculate stay quote.' });
+  }
 });
 
 router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, res) => {
@@ -99,7 +169,34 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
       const channelId = chRes.rows[0].id;
 
       const rate = Number(check.room!.nightly_rate);
-      const roomSubtotal = Number((rate * nights).toFixed(2));
+      const baseSubtotal = Number((rate * nights).toFixed(2));
+
+      let membershipId: number | null = null;
+      let membershipDiscount = 0;
+      let appliedBenefitId: number | null = null;
+      let appliedBenefitName: string | null = null;
+
+      if (req.user && d.applyMembershipBenefit !== false) {
+        const roomCatQ = await client.query('SELECT category_id FROM rooms WHERE id = $1', [d.roomId]);
+        const evalRes = await evaluateMembershipBenefitsForUser({
+          userId: req.user.id,
+          serviceType: 'room_accommodation',
+          baseAmount: baseSubtotal,
+          categoryId: Number(roomCatQ.rows[0]?.category_id || 0) || undefined,
+          promoCode: d.promoCode ?? null,
+          bookingDate: d.checkInDate,
+        });
+        if (evalRes.eligible && evalRes.membershipId) {
+          membershipId = evalRes.membershipId;
+          if (evalRes.discountAmount > 0 && evalRes.bestBenefitId) {
+            membershipDiscount = evalRes.discountAmount;
+            appliedBenefitId = evalRes.bestBenefitId;
+            appliedBenefitName = evalRes.bestBenefitName;
+          }
+        }
+      }
+
+      const roomSubtotal = Number(Math.max(0, baseSubtotal - membershipDiscount).toFixed(2));
       const bookingRef = `BRV-${Math.floor(10000 + Math.random() * 90000)}`;
       const isStaff = req.user && ['admin', 'front_office'].includes(req.user.roleCode);
       const initialStatus = isStaff && d.status ? d.status : d.channelCode === 'website' ? 'confirmed' : 'pending';
@@ -108,9 +205,9 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
         `INSERT INTO reservations (
            booking_ref, guest_id, property_id, room_id, channel_id,
            check_in_date, check_out_date, nights, adults, children,
-           nightly_rate_snapshot, total_amount, status, payment_status,
-           pre_arrival_status, special_requests, arrival_eta, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'unpaid', $14, $15, $16, $17)
+           nightly_rate_snapshot, total_amount, membership_id, membership_discount, promo_code,
+           status, payment_status, pre_arrival_status, special_requests, arrival_eta, created_by
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'unpaid', $17, $18, $19, $20)
          RETURNING *`,
         [
           bookingRef,
@@ -125,6 +222,9 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
           d.children,
           rate,
           roomSubtotal,
+          membershipId,
+          membershipDiscount,
+          d.promoCode ?? null,
           initialStatus,
           initialStatus === 'confirmed' ? 'pre_arrival_ready' : 'pending_confirmation',
           d.specialRequests ?? null,
@@ -134,10 +234,31 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
       );
 
       const reservation = resRow.rows[0];
+      if (membershipId && appliedBenefitId && membershipDiscount > 0) {
+        await recordMembershipBenefitUsage(client, {
+          membershipId,
+          benefitId: appliedBenefitId,
+          reservationId: reservation.id,
+          serviceType: 'room_accommodation',
+          discountApplied: membershipDiscount,
+          notes: `${appliedBenefitName} applied to booking ${bookingRef}`,
+        });
+      }
+
       const settingsRes = await client.query(`SELECT value FROM business_settings WHERE key = 'tax_rate_percent'`);
       const taxRate = Number(settingsRes.rows[0]?.value?.rate ?? 12);
       const taxAmount = Number(((roomSubtotal * taxRate) / 100).toFixed(2));
       const grandTotal = Number((roomSubtotal + taxAmount).toFixed(2));
+
+      const lineItems: Array<{ label: string; amount: number }> = [
+        { label: `${nights} nights — ${check.room!.room_name}`, amount: baseSubtotal },
+      ];
+      if (membershipDiscount > 0) {
+        lineItems.push({
+          label: `${appliedBenefitName || 'Membership Privilege Discount'}`,
+          amount: -membershipDiscount,
+        });
+      }
 
       await client.query(
         `INSERT INTO bills (bill_number, reservation_id, guest_id, room_charges, tax_amount, total_amount, line_items)
@@ -149,7 +270,7 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
           roomSubtotal,
           taxAmount,
           grandTotal,
-          JSON.stringify([{ label: `${nights} nights — ${check.room!.room_name}`, amount: roomSubtotal }]),
+          JSON.stringify(lineItems),
         ]
       );
 
@@ -167,7 +288,7 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
         );
       }
 
-      return { reservation, billTotal: grandTotal, taxRate };
+      return { reservation, billTotal: grandTotal, taxRate, membershipDiscount, appliedBenefitName };
     });
 
     await recordAudit({
@@ -175,7 +296,11 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
       action: 'reservation_created',
       entityType: 'reservations',
       entityId: created.reservation.id,
-      details: { bookingRef: created.reservation.booking_ref, channel: d.channelCode },
+      details: {
+        bookingRef: created.reservation.booking_ref,
+        channel: d.channelCode,
+        membershipDiscount: created.membershipDiscount,
+      },
     });
 
     res.status(201).json({
@@ -183,6 +308,8 @@ router.post('/', optionalAuth, validateBody(createBookingSchema), async (req, re
       reservation: created.reservation,
       billTotal: created.billTotal,
       taxRatePercent: created.taxRate,
+      membershipDiscount: created.membershipDiscount,
+      appliedBenefitName: created.appliedBenefitName,
     });
   } catch (err) {
     console.error('Create booking error:', err);

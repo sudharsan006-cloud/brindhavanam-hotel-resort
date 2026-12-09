@@ -8,6 +8,7 @@ export const STAFF_ROLES = [
   'concierge',
   'finance',
   'marketing',
+  'operator',
 ] as const;
 
 export const MANAGEMENT_ROLES = [
@@ -18,8 +19,23 @@ export const MANAGEMENT_ROLES = [
   'concierge',
   'finance',
   'marketing',
+  'operator',
   'investor',
 ] as const;
+
+export function getUserRoles(user: { roleCode: string; roles?: string[] }): string[] {
+  return Array.from(new Set([user.roleCode, ...(user.roles ?? [])].filter(Boolean)));
+}
+
+export function userHasAnyRole(
+  user: { roleCode: string; roles?: string[] } | undefined,
+  allowedRoles: string[]
+): boolean {
+  if (!user) return false;
+  const held = getUserRoles(user);
+  if (held.includes('admin')) return true;
+  return allowedRoles.some((r) => held.includes(r));
+}
 
 export function requireRole(...allowedRoles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
@@ -27,10 +43,7 @@ export function requireRole(...allowedRoles: string[]) {
       res.status(401).json({ error: 'Authentication required' });
       return;
     }
-    if (
-      req.user.roleCode === 'admin' ||
-      allowedRoles.includes(req.user.roleCode)
-    ) {
+    if (userHasAnyRole(req.user, allowedRoles)) {
       next();
       return;
     }

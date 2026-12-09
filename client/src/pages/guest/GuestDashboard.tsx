@@ -7,14 +7,17 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 
 export function GuestDashboard() {
   const [data, setData] = useState<any>(null);
+  const [membershipData, setMembershipData] = useState<any>(null);
 
   useEffect(() => {
     apiFetch('/guest/dashboard').then(setData).catch(() => {});
+    apiFetch('/memberships/my').then(setMembershipData).catch(() => {});
   }, []);
 
   const guest = data?.guest;
   const bookings = data?.bookings || [];
   const activeBooking = bookings.find((b: any) => ['confirmed', 'checked_in', 'pending'].includes(b.status));
+  const guestMem = membershipData?.guestMembership;
 
   return (
     <PortalLayout title="Guest Experience Dashboard" subtitle="Guest Portal" navItems={GUEST_NAV_ITEMS}>
@@ -22,6 +25,27 @@ export function GuestDashboard() {
         <p className="text-sm text-stone">Loading your hospitality journey...</p>
       ) : (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold/30 bg-forest-deep p-5">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-gold">
+                {guestMem ? `Brindhavanam ${guestMem.tier} Member · ${guestMem.membership_code}` : 'Brindhavanam Membership Program'}
+              </span>
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <h2 className="font-serif text-2xl font-semibold text-ivory">
+                  {guestMem
+                    ? guestMem.plan_name
+                    : 'Upgrade Your Stays with Standard, Gold, or Premium Membership'}
+                </h2>
+                {guestMem && <StatusBadge value={guestMem.status} />}
+              </div>
+            </div>
+            <Link
+              to={guestMem ? '/guest/membership' : '/membership/join'}
+              className="rounded-full bg-gold px-5 py-2 text-xs font-semibold text-charcoal-obsidian hover:bg-gold-light"
+            >
+              {guestMem ? 'View Digital Card & Benefits →' : 'Explore Membership Plans →'}
+            </Link>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-gold/25 bg-forest-deep p-5">
               <div className="flex items-center justify-between text-gold">
@@ -29,7 +53,10 @@ export function GuestDashboard() {
                 <Award className="h-4 w-4" />
               </div>
               <p className="mt-2 font-serif text-3xl font-semibold text-ivory">{guest?.loyalty_tier || 'Explorer'}</p>
-              <p className="mt-1 text-xs text-stone">{guest?.loyalty_points || 0} points · Code: {guest?.referral_code}</p>
+              <p className="mt-1 text-xs text-stone">
+                {guest?.loyalty_points || 0} points ·{' '}
+                <span className="whitespace-nowrap font-mono text-gold-light">{guest?.referral_code}</span>
+              </p>
             </div>
             <div className="rounded-2xl border border-ivory/10 bg-charcoal p-5">
               <div className="flex items-center justify-between text-gold-light">

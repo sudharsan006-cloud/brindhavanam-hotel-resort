@@ -33,10 +33,14 @@ export function LoginPage() {
     setLoading(true);
     try {
       const user = await login(targetEmail, targetPass);
-      if (user.roleCode === 'guest') {
-        navigate('/guest');
-      } else if (['partner_owner', 'aggregator'].includes(user.roleCode)) {
+      if (user.roleCode === 'partner_owner') {
+        navigate('/owner/dashboard');
+      } else if (user.roleCode === 'investor') {
+        navigate('/investor/dashboard');
+      } else if (user.roleCode === 'aggregator') {
         navigate('/manage/partners');
+      } else if (['guest', 'member_standard', 'member_gold', 'member_premium'].includes(user.roleCode)) {
+        navigate('/guest');
       } else {
         navigate('/manage');
       }

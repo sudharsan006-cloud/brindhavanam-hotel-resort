@@ -750,3 +750,396 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   details JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ============================================================================
+-- 16. MEMBERSHIP, PROPERTY PARTNERSHIP & INVESTOR ECOSYSTEM
+-- ============================================================================
+
+-- Multi-role support without duplicating user accounts (Section 11)
+CREATE TABLE IF NOT EXISTS user_roles (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, role_id)
+);
+
+-- Extend revenue_records check constraint to recognize Guest Membership Subscriptions separately
+ALTER TABLE revenue_records DROP CONSTRAINT IF EXISTS revenue_records_pillar_check;
+ALTER TABLE revenue_records ADD CONSTRAINT revenue_records_pillar_check CHECK (
+  pillar IN (
+    'room_accommodation',
+    'food_beverage',
+    'events_banquets',
+    'leisure_experiences',
+    'packages_partnerships',
+    'ancillary',
+    'membership'
+  )
+);
+
+-- Configurable Membership Plans (Never hardcoded)
+CREATE TABLE IF NOT EXISTS membership_plans (
+  id SERIAL PRIMARY KEY,
+  plan_code VARCHAR(40) UNIQUE NOT NULL,
+  plan_name VARCHAR(120) NOT NULL,
+  membership_type VARCHAR(30) NOT NULL CHECK (
+    membership_type IN ('guest', 'property_owner', 'investor')
+  ),
+  tier VARCHAR(40) NOT NULL,
+  tagline VARCHAR(220),
+  description TEXT NOT NULL,
+  price NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  duration_days INTEGER NOT NULL DEFAULT 365 CHECK (duration_days > 0),
+  duration_label VARCHAR(60) NOT NULL DEFAULT '12 Months',
+  benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
+  eligibility_notes TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 1,
+  status VARCHAR(30) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'draft')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Memberships Registry (Unique Membership ID for every member)
+CREATE TABLE IF NOT EXISTS memberships (
+  id SERIAL PRIMARY KEY,
+  membership_code VARCHAR(60) UNIQUE NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_id INTEGER NOT NULL REFERENCES membership_plans(id),
+  membership_type VARCHAR(30) NOT NULL CHECK (
+    membership_type IN ('guest', 'property_owner', 'investor')
+  ),
+  tier VARCHAR(40) NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'pending_payment' CHECK (
+    status IN ('pending_payment', 'pending_verification', 'active', 'expired', 'cancelled', 'suspended')
+  ),
+  start_date DATE,
+  expiry_date DATE,
+  grace_period_days INTEGER NOT NULL DEFAULT 0,
+  renewal_date DATE,
+  payment_reference VARCHAR(120),
+  qr_verification_token VARCHAR(120) UNIQUE NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships (user_id, membership_type, status);
+
+-- Centralized Configurable Membership Benefits Engine
+CREATE TABLE IF NOT EXISTS membership_benefits (
+  id SERIAL PRIMARY KEY,
+  plan_id INTEGER NOT NULL REFERENCES membership_plans(id) ON DELETE CASCADE,
+  benefit_code VARCHAR(60) UNIQUE NOT NULL,
+  benefit_name VARCHAR(160) NOT NULL,
+  benefit_type VARCHAR(50) NOT NULL CHECK (
+    benefit_type IN (
+      'discount_percent',
+      'complimentary_service',
+      'dining_privilege',
+      'leisure_privilege',
+      'priority_booking',
+      'package_access',
+      'room_upgrade',
+      'owner_support',
+      'other'
+    )
+  ),
+  description TEXT,
+  discount_percent NUMERIC(5, 2) NOT NULL DEFAULT 0 CHECK (discount_percent >= 0 AND discount_percent <= 100),
+  benefit_value VARCHAR(140),
+  usage_limit INTEGER,
+  applicable_service VARCHAR(50) NOT NULL DEFAULT 'all' CHECK (
+    applicable_service IN (
+      'all',
+      'room_accommodation',
+      'food_beverage',
+      'leisure_experiences',
+      'events_banquets',
+      'packages',
+      'ancillary',
+      'owner_network'
+    )
+  ),
+  eligible_room_categories JSONB NOT NULL DEFAULT '[]'::jsonb,
+  reservation_priority INTEGER NOT NULL DEFAULT 0,
+  upgrade_eligible BOOLEAN NOT NULL DEFAULT FALSE,
+  renewal_eligible BOOLEAN NOT NULL DEFAULT TRUE,
+  valid_from DATE,
+  valid_to DATE,
+  booking_conditions TEXT,
+  stackable_with_promo BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(30) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Membership Payments Ledger (Guest fees separate from Approved Investor Contributions)
+CREATE TABLE IF NOT EXISTS membership_payments (
+  id SERIAL PRIMARY KEY,
+  payment_ref VARCHAR(80) UNIQUE NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  membership_id INTEGER REFERENCES memberships(id) ON DELETE SET NULL,
+  plan_id INTEGER REFERENCES membership_plans(id) ON DELETE SET NULL,
+  payment_category VARCHAR(50) NOT NULL CHECK (
+    payment_category IN (
+      'guest_membership_payment',
+      'membership_renewal',
+      'membership_upgrade',
+      'approved_investor_contribution',
+      'other_membership_payment'
+    )
+  ),
+  amount NUMERIC(14, 2) NOT NULL CHECK (amount >= 0),
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  payment_method VARCHAR(50) NOT NULL DEFAULT 'online_card',
+  payment_status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    payment_status IN ('pending', 'successful', 'failed', 'refunded', 'cancelled')
+  ),
+  transaction_reference VARCHAR(120),
+  related_agreement VARCHAR(160),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  payment_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Membership Benefit Usage Tracking (prevents over-use & tracks discount redemptions)
+CREATE TABLE IF NOT EXISTS membership_usage (
+  id SERIAL PRIMARY KEY,
+  membership_id INTEGER NOT NULL REFERENCES memberships(id) ON DELETE CASCADE,
+  benefit_id INTEGER NOT NULL REFERENCES membership_benefits(id) ON DELETE CASCADE,
+  reservation_id INTEGER REFERENCES reservations(id) ON DELETE SET NULL,
+  service_type VARCHAR(60) NOT NULL DEFAULT 'room_accommodation',
+  discount_applied NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  notes TEXT,
+  usage_date TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Membership Renewal & Upgrade History
+CREATE TABLE IF NOT EXISTS membership_renewal_history (
+  id SERIAL PRIMARY KEY,
+  membership_id INTEGER NOT NULL REFERENCES memberships(id) ON DELETE CASCADE,
+  action_type VARCHAR(30) NOT NULL DEFAULT 'renewal' CHECK (
+    action_type IN ('initial_activation', 'renewal', 'upgrade', 'expiry', 'grace_extension')
+  ),
+  previous_plan_id INTEGER REFERENCES membership_plans(id) ON DELETE SET NULL,
+  new_plan_id INTEGER REFERENCES membership_plans(id) ON DELETE SET NULL,
+  previous_expiry_date DATE,
+  new_expiry_date DATE,
+  payment_reference VARCHAR(120),
+  performed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Extend properties for Property Owner Availability Controls & Guest Capacity
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS owner_availability_status VARCHAR(40) NOT NULL DEFAULT 'available';
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS availability_notes TEXT;
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS guest_capacity_total INTEGER NOT NULL DEFAULT 4;
+ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_owner_availability_check;
+ALTER TABLE properties ADD CONSTRAINT properties_owner_availability_check CHECK (
+  owner_availability_status IN ('available', 'not_available', 'partially_available', 'temporarily_closed')
+);
+
+-- Link reservations to applied membership benefits cleanly
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'reservations' AND column_name = 'membership_id') THEN
+    ALTER TABLE reservations ADD COLUMN membership_id INTEGER REFERENCES memberships(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'reservations' AND column_name = 'membership_discount') THEN
+    ALTER TABLE reservations ADD COLUMN membership_discount NUMERIC(12, 2) NOT NULL DEFAULT 0;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'reservations' AND column_name = 'promo_code') THEN
+    ALTER TABLE reservations ADD COLUMN promo_code VARCHAR(40);
+  END IF;
+END $$;
+
+-- Property Owner Memberships
+CREATE TABLE IF NOT EXISTS property_owner_memberships (
+  id SERIAL PRIMARY KEY,
+  membership_id INTEGER NOT NULL REFERENCES memberships(id) ON DELETE CASCADE,
+  owner_id INTEGER NOT NULL REFERENCES property_owners(id) ON DELETE CASCADE,
+  property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  ownership_type_label VARCHAR(80) NOT NULL DEFAULT 'Independent Ownership',
+  verification_status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    verification_status IN ('pending', 'in_review', 'verified', 'rejected')
+  ),
+  approval_status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    approval_status IN ('pending', 'inspection_scheduled', 'approved', 'rejected')
+  ),
+  inspection_notes TEXT,
+  owner_benefits_config JSONB NOT NULL DEFAULT '[]'::jsonb,
+  approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (owner_id, property_id)
+);
+
+-- Secure Property Ownership Verification Documents (Restricted to Management & Uploading Owner)
+CREATE TABLE IF NOT EXISTS property_owner_documents (
+  id SERIAL PRIMARY KEY,
+  property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  owner_id INTEGER NOT NULL REFERENCES property_owners(id) ON DELETE CASCADE,
+  document_type VARCHAR(50) NOT NULL CHECK (
+    document_type IN ('title_deed', 'tax_receipt', 'noc_fire_safety', 'identity_kyc', 'bank_mandate', 'inspection_report', 'other')
+  ),
+  document_title VARCHAR(180) NOT NULL,
+  document_ref_number VARCHAR(120),
+  file_name VARCHAR(180),
+  notes TEXT,
+  verification_status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    verification_status IN ('pending', 'verified', 'rejected')
+  ),
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Date-Specific Property Availability Calendar (Section 3.4)
+CREATE TABLE IF NOT EXISTS property_availability_calendar (
+  id SERIAL PRIMARY KEY,
+  property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  calendar_date DATE NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'available' CHECK (
+    status IN ('available', 'blocked', 'not_available', 'partially_available', 'temporarily_closed')
+  ),
+  available_units INTEGER,
+  reason TEXT,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (property_id, calendar_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_prop_avail_cal ON property_availability_calendar (property_id, calendar_date, status);
+
+-- Investor Profiles, Applications, Contributions & Authorized Documents/Reports
+CREATE TABLE IF NOT EXISTS investors (
+  id SERIAL PRIMARY KEY,
+  investor_code VARCHAR(50) UNIQUE NOT NULL,
+  user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  membership_id INTEGER REFERENCES memberships(id) ON DELETE SET NULL,
+  entity_name VARCHAR(180) NOT NULL,
+  investor_type VARCHAR(40) NOT NULL CHECK (
+    investor_type IN ('individual', 'organization', 'business_partner')
+  ),
+  preferred_category VARCHAR(120),
+  legal_structure VARCHAR(80) NOT NULL DEFAULT 'unassigned_pending_agreement' CHECK (
+    legal_structure IN (
+      'unassigned_pending_agreement',
+      'equity',
+      'debt',
+      'partnership_contribution',
+      'revenue_participation',
+      'custom_legal_arrangement'
+    )
+  ),
+  relationship_stage VARCHAR(40) NOT NULL DEFAULT 'application' CHECK (
+    relationship_stage IN ('enquiry', 'application', 'approved_investor', 'contribution_recorded', 'active_relationship', 'rejected')
+  ),
+  relationship_status VARCHAR(30) NOT NULL DEFAULT 'pending_review' CHECK (
+    relationship_status IN ('pending_review', 'approved', 'active', 'suspended', 'rejected')
+  ),
+  reporting_period VARCHAR(80),
+  assigned_manager_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at TIMESTAMPTZ,
+  activated_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS investor_applications (
+  id SERIAL PRIMARY KEY,
+  application_ref VARCHAR(60) UNIQUE NOT NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  investor_id INTEGER REFERENCES investors(id) ON DELETE SET NULL,
+  full_or_org_name VARCHAR(180) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  mobile VARCHAR(40) NOT NULL,
+  address TEXT NOT NULL,
+  investor_type VARCHAR(40) NOT NULL CHECK (
+    investor_type IN ('individual', 'organization', 'business_partner')
+  ),
+  preferred_investment_category VARCHAR(140) NOT NULL,
+  proposed_contribution_amount NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (proposed_contribution_amount >= 0),
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  investment_interest TEXT NOT NULL,
+  supporting_documents JSONB NOT NULL DEFAULT '[]'::jsonb,
+  application_status VARCHAR(40) NOT NULL DEFAULT 'submitted' CHECK (
+    application_status IN (
+      'enquiry',
+      'submitted',
+      'management_review',
+      'due_diligence',
+      'proposal_issued',
+      'agreement_pending',
+      'approved',
+      'rejected'
+    )
+  ),
+  due_diligence_notes TEXT,
+  proposal_summary TEXT,
+  agreement_reference VARCHAR(160),
+  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  review_notes TEXT,
+  approval_date TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS investor_contributions (
+  id SERIAL PRIMARY KEY,
+  contribution_ref VARCHAR(60) UNIQUE NOT NULL,
+  investor_id INTEGER NOT NULL REFERENCES investors(id) ON DELETE CASCADE,
+  payment_id INTEGER REFERENCES membership_payments(id) ON DELETE SET NULL,
+  amount NUMERIC(14, 2) NOT NULL CHECK (amount > 0),
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  contribution_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  investment_category VARCHAR(120) NOT NULL,
+  agreement_reference VARCHAR(160) NOT NULL,
+  arrangement_structure VARCHAR(80) NOT NULL DEFAULT 'custom_legal_arrangement',
+  reporting_period VARCHAR(80),
+  verification_status VARCHAR(30) NOT NULL DEFAULT 'pending' CHECK (
+    verification_status IN ('pending', 'under_verification', 'verified', 'rejected')
+  ),
+  verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  verified_at TIMESTAMPTZ,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS investor_records (
+  id SERIAL PRIMARY KEY,
+  investor_id INTEGER REFERENCES investors(id) ON DELETE CASCADE,
+  record_type VARCHAR(40) NOT NULL CHECK (
+    record_type IN ('agreement', 'due_diligence_doc', 'business_report', 'periodic_update')
+  ),
+  title VARCHAR(180) NOT NULL,
+  reference_code VARCHAR(100),
+  reporting_period VARCHAR(80),
+  summary TEXT NOT NULL,
+  document_url TEXT,
+  is_authorized_for_investor BOOLEAN NOT NULL DEFAULT FALSE,
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Dedicated Member Support Tickets (Section 7.14)
+CREATE TABLE IF NOT EXISTS member_support_tickets (
+  id SERIAL PRIMARY KEY,
+  ticket_ref VARCHAR(50) UNIQUE NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  membership_id INTEGER REFERENCES memberships(id) ON DELETE SET NULL,
+  pathway VARCHAR(30) NOT NULL DEFAULT 'guest' CHECK (pathway IN ('guest', 'property_owner', 'investor')),
+  subject VARCHAR(180) NOT NULL,
+  message TEXT NOT NULL,
+  priority VARCHAR(20) NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+  status VARCHAR(30) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'closed')),
+  assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  management_reply TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

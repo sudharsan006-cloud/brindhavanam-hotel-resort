@@ -36,6 +36,7 @@ const PILLAR_LABELS: Record<string, string> = {
   leisure_experiences: 'Leisure & Experiences',
   packages_partnerships: 'Packages & Partnerships',
   ancillary: 'Ancillary Revenue',
+  membership: 'Paid Guest Memberships',
 };
 
 export async function getFinancialSummary(

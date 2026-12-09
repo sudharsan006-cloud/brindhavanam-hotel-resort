@@ -22,9 +22,16 @@ import { PartnerRegisterPage } from './pages/public/PartnerRegisterPage';
 import { FaqPage } from './pages/public/FaqPage';
 import { PrivacyPage } from './pages/public/PrivacyPage';
 import { TermsPage } from './pages/public/TermsPage';
+import { MembershipLandingPage } from './pages/public/MembershipLandingPage';
+import { MembershipComparisonPage } from './pages/public/MembershipComparisonPage';
+import { GuestMembershipRegisterPage } from './pages/public/GuestMembershipRegisterPage';
+import { OwnerMembershipRegisterPage } from './pages/public/OwnerMembershipRegisterPage';
+import { InvestorRegisterPage } from './pages/public/InvestorRegisterPage';
+import { MembershipVerifyPage } from './pages/public/MembershipVerifyPage';
 
-// Guest Portal (8)
+// Guest Portal (9)
 import { GuestDashboard } from './pages/guest/GuestDashboard';
+import { GuestMembershipDashboard } from './pages/guest/GuestMembershipDashboard';
 import { GuestProfile } from './pages/guest/GuestProfile';
 import { GuestBookings } from './pages/guest/GuestBookings';
 import { GuestBookingDetail } from './pages/guest/GuestBookingDetail';
@@ -33,7 +40,10 @@ import { GuestServiceRequests } from './pages/guest/GuestServiceRequests';
 import { GuestFeedback } from './pages/guest/GuestFeedback';
 import { GuestLoyalty } from './pages/guest/GuestLoyalty';
 
-// Management Portal (23)
+// Owner, Investor & Management Portals
+import { OwnerDashboardPage } from './pages/owner/OwnerDashboardPage';
+import { InvestorDashboardPage } from './pages/investor/InvestorDashboardPage';
+import { MembershipManagementPage } from './pages/management/MembershipManagementPage';
 import { ManagementDashboard } from './pages/management/ManagementDashboard';
 import { ReservationsManager } from './pages/management/ReservationsManager';
 import { RoomsManager } from './pages/management/RoomsManager';
@@ -65,10 +75,11 @@ function ProtectedRoute({
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+  const heldRoles = new Set([user.roleCode, ...(user.roles ?? [])]);
   if (
     allowedRoles &&
-    user.roleCode !== 'admin' &&
-    !allowedRoles.includes(user.roleCode)
+    !heldRoles.has('admin') &&
+    !allowedRoles.some((r) => heldRoles.has(r))
   ) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-charcoal-obsidian p-6 text-center text-ivory">
@@ -85,7 +96,7 @@ function ProtectedRoute({
   return children;
 }
 
-const MANAGEMENT_ALLOWED = [
+const INTERNAL_STAFF_ALLOWED = [
   'admin',
   'front_office',
   'housekeeping',
@@ -93,6 +104,11 @@ const MANAGEMENT_ALLOWED = [
   'concierge',
   'finance',
   'marketing',
+  'operator',
+];
+
+const MANAGEMENT_ALLOWED = [
+  ...INTERNAL_STAFF_ALLOWED,
   'investor',
   'partner_owner',
   'aggregator',
@@ -125,8 +141,18 @@ export function App() {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
 
-          {/* Guest Portal (8 Views) */}
+          {/* Brindhavanam Membership Ecosystem Public Routes */}
+          <Route path="/membership" element={<MembershipLandingPage />} />
+          <Route path="/membership/compare" element={<MembershipComparisonPage />} />
+          <Route path="/membership/join" element={<GuestMembershipRegisterPage />} />
+          <Route path="/membership/owner-register" element={<OwnerMembershipRegisterPage />} />
+          <Route path="/membership/investor-register" element={<InvestorRegisterPage />} />
+          <Route path="/membership/verify" element={<MembershipVerifyPage />} />
+          <Route path="/membership/verify/:token" element={<MembershipVerifyPage />} />
+
+          {/* Guest Portal (9 Views) */}
           <Route path="/guest" element={<ProtectedRoute><GuestDashboard /></ProtectedRoute>} />
+          <Route path="/guest/membership" element={<ProtectedRoute><GuestMembershipDashboard /></ProtectedRoute>} />
           <Route path="/guest/profile" element={<ProtectedRoute><GuestProfile /></ProtectedRoute>} />
           <Route path="/guest/bookings" element={<ProtectedRoute><GuestBookings /></ProtectedRoute>} />
           <Route path="/guest/bookings/:id" element={<ProtectedRoute><GuestBookingDetail /></ProtectedRoute>} />
@@ -135,12 +161,17 @@ export function App() {
           <Route path="/guest/feedback" element={<ProtectedRoute><GuestFeedback /></ProtectedRoute>} />
           <Route path="/guest/loyalty" element={<ProtectedRoute><GuestLoyalty /></ProtectedRoute>} />
 
-          {/* Management Portal (23 Views) */}
-          <Route path="/manage" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><ManagementDashboard /></ProtectedRoute>} />
-          <Route path="/manage/reservations" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><ReservationsManager /></ProtectedRoute>} />
-          <Route path="/manage/rooms" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><RoomsManager mode="rooms" /></ProtectedRoute>} />
-          <Route path="/manage/room-categories" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><RoomsManager mode="categories" /></ProtectedRoute>} />
-          <Route path="/manage/guests" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><CrmFeedbackMarketingManager mode="guests" /></ProtectedRoute>} />
+          {/* Dedicated Owner & Investor Portals */}
+          <Route path="/owner/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'partner_owner']}><OwnerDashboardPage /></ProtectedRoute>} />
+          <Route path="/investor/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'investor']}><InvestorDashboardPage /></ProtectedRoute>} />
+
+          {/* Management Portal */}
+          <Route path="/manage" element={<ProtectedRoute allowedRoles={INTERNAL_STAFF_ALLOWED}><ManagementDashboard /></ProtectedRoute>} />
+          <Route path="/manage/memberships" element={<ProtectedRoute allowedRoles={['admin', 'finance', 'marketing', 'front_office', 'concierge', 'operator']}><MembershipManagementPage /></ProtectedRoute>} />
+          <Route path="/manage/reservations" element={<ProtectedRoute allowedRoles={['admin', 'front_office', 'operator']}><ReservationsManager /></ProtectedRoute>} />
+          <Route path="/manage/rooms" element={<ProtectedRoute allowedRoles={INTERNAL_STAFF_ALLOWED}><RoomsManager mode="rooms" /></ProtectedRoute>} />
+          <Route path="/manage/room-categories" element={<ProtectedRoute allowedRoles={INTERNAL_STAFF_ALLOWED}><RoomsManager mode="categories" /></ProtectedRoute>} />
+          <Route path="/manage/guests" element={<ProtectedRoute allowedRoles={['admin', 'front_office', 'concierge', 'marketing', 'operator']}><CrmFeedbackMarketingManager mode="guests" /></ProtectedRoute>} />
           <Route path="/manage/front-office" element={<ProtectedRoute allowedRoles={['admin', 'front_office']}><FrontOfficeManager /></ProtectedRoute>} />
           <Route path="/manage/housekeeping" element={<ProtectedRoute allowedRoles={['admin', 'housekeeping', 'front_office']}><HousekeepingMaintenanceManager mode="housekeeping" /></ProtectedRoute>} />
           <Route path="/manage/maintenance" element={<ProtectedRoute allowedRoles={['admin', 'housekeeping', 'front_office']}><HousekeepingMaintenanceManager mode="maintenance" /></ProtectedRoute>} />
@@ -152,10 +183,10 @@ export function App() {
           <Route path="/manage/partners" element={<ProtectedRoute allowedRoles={['admin', 'marketing', 'front_office', 'partner_owner', 'aggregator']}><PartnersNetworkManager mode="partners" /></ProtectedRoute>} />
           <Route path="/manage/owners" element={<ProtectedRoute allowedRoles={['admin', 'marketing', 'front_office']}><PartnersNetworkManager mode="owners" /></ProtectedRoute>} />
           <Route path="/manage/aggregators" element={<ProtectedRoute allowedRoles={['admin', 'marketing']}><PartnersNetworkManager mode="aggregators" /></ProtectedRoute>} />
-          <Route path="/manage/leads" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><CrmFeedbackMarketingManager mode="leads" /></ProtectedRoute>} />
+          <Route path="/manage/leads" element={<ProtectedRoute allowedRoles={['admin', 'marketing', 'concierge', 'front_office']}><CrmFeedbackMarketingManager mode="leads" /></ProtectedRoute>} />
           <Route path="/manage/feedback" element={<ProtectedRoute allowedRoles={['admin', 'concierge', 'marketing']}><CrmFeedbackMarketingManager mode="feedback" /></ProtectedRoute>} />
           <Route path="/manage/marketing" element={<ProtectedRoute allowedRoles={['admin', 'marketing']}><CrmFeedbackMarketingManager mode="marketing" /></ProtectedRoute>} />
-          <Route path="/manage/analytics" element={<ProtectedRoute allowedRoles={MANAGEMENT_ALLOWED}><AnalyticsFinancialReportsManager mode="analytics" /></ProtectedRoute>} />
+          <Route path="/manage/analytics" element={<ProtectedRoute allowedRoles={INTERNAL_STAFF_ALLOWED}><AnalyticsFinancialReportsManager mode="analytics" /></ProtectedRoute>} />
           <Route path="/manage/reports" element={<ProtectedRoute allowedRoles={['admin', 'finance', 'investor']}><AnalyticsFinancialReportsManager mode="reports" /></ProtectedRoute>} />
           <Route path="/manage/staff" element={<ProtectedRoute allowedRoles={['admin', 'front_office', 'finance']}><StaffSettingsManager mode="staff" /></ProtectedRoute>} />
           <Route path="/manage/settings" element={<ProtectedRoute allowedRoles={['admin']}><StaffSettingsManager mode="settings" /></ProtectedRoute>} />

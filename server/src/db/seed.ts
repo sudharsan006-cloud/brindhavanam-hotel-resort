@@ -1,13 +1,15 @@
 import bcrypt from 'bcryptjs';
 import { pool, withTransaction } from './pool.js';
 import { runMigrations } from './migrate.js';
+import { seedMembershipEcosystem } from './seedMembershipEcosystem.js';
 
 export async function seedDatabase(): Promise<void> {
   await runMigrations();
 
   const existingUsers = await pool.query('SELECT COUNT(*)::int AS cnt FROM users');
   if (existingUsers.rows[0].cnt > 0) {
-    console.log('Database already seeded; skipping duplicate seed.');
+    await seedMembershipEcosystem();
+    console.log('Database already seeded; verified membership ecosystem schema & seeds.');
     return;
   }
 
@@ -877,6 +879,7 @@ export async function seedDatabase(): Promise<void> {
     );
   });
 
+  await seedMembershipEcosystem();
   console.log('Brindhavanam PostgreSQL seed completed.');
 }
 

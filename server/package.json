@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "test": "tsx --test tests/api.test.ts"
+    "test": "tsx --test tests/api.test.ts tests/membership.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

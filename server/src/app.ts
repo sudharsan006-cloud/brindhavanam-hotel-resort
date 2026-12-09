@@ -11,6 +11,10 @@ import guestRoutes from './routes/guest.js';
 import operationsRoutes from './routes/operations.js';
 import partnerRoutes from './routes/partners.js';
 import managementRoutes from './routes/management.js';
+import membershipRoutes from './routes/memberships.js';
+import ownerPortalRoutes from './routes/ownerPortal.js';
+import investorPortalRoutes from './routes/investorPortal.js';
+import adminMembershipRoutes from './routes/adminMemberships.js';
 
 let initPromise: Promise<void> | null = null;
 
@@ -110,6 +114,10 @@ export function createApp() {
   app.use('/api/operations', operationsRoutes);
   app.use('/api/partners', partnerRoutes);
   app.use('/api/management', managementRoutes);
+  app.use('/api/memberships', membershipRoutes);
+  app.use('/api/owner', ownerPortalRoutes);
+  app.use('/api/investor', investorPortalRoutes);
+  app.use('/api/management/memberships', adminMembershipRoutes);
 
   app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error('Unhandled API error:', err);

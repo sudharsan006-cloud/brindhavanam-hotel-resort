@@ -47,10 +47,26 @@ function buildReferralCode(name: string): string {
 }
 
 async function buildAuthPayload(userRow: any): Promise<{ token: string; user: AuthUser }> {
-  const guestRes = await pool.query(
-    'SELECT id FROM guests WHERE user_id = $1 OR email = $2 LIMIT 1',
-    [userRow.id, userRow.email]
-  );
+  const [guestRes, rolesRes] = await Promise.all([
+    pool.query('SELECT id FROM guests WHERE user_id = $1 OR email = $2 LIMIT 1', [userRow.id, userRow.email]),
+    pool.query(
+      `SELECT r.code, r.permissions
+       FROM user_roles ur
+       JOIN roles r ON r.id = ur.role_id
+       WHERE ur.user_id = $1`,
+      [userRow.id]
+    ),
+  ]);
+
+  const roleCodes = new Set<string>([userRow.role_code]);
+  const permSet = new Set<string>(Array.isArray(userRow.permissions) ? userRow.permissions : []);
+  for (const row of rolesRes.rows) {
+    roleCodes.add(row.code);
+    if (Array.isArray(row.permissions)) {
+      for (const p of row.permissions) permSet.add(p);
+    }
+  }
+
   const authUser: AuthUser = {
     id: userRow.id,
     email: userRow.email,
@@ -58,7 +74,8 @@ async function buildAuthPayload(userRow: any): Promise<{ token: string; user: Au
     roleCode: userRow.role_code,
     roleName: userRow.role_name,
     stakeholderGroup: userRow.stakeholder_group,
-    permissions: Array.isArray(userRow.permissions) ? userRow.permissions : [],
+    permissions: Array.from(permSet),
+    roles: Array.from(roleCodes),
     guestId: guestRes.rows[0]?.id ?? null,
   };
   return { token: signToken(authUser), user: authUser };

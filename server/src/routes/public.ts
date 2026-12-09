@@ -13,7 +13,8 @@ router.get('/overview', async (_req, res) => {
       await Promise.all([
         pool.query(
           `SELECT id, property_code, name, ownership_type, category, destination, location_address,
-                  description, accommodation_summary, facilities, images, base_nightly_rate, total_units, is_flagship
+                  description, accommodation_summary, facilities, images, base_nightly_rate, total_units, is_flagship,
+                  owner_availability_status, availability_notes
            FROM properties WHERE listing_status = 'published' ORDER BY is_flagship DESC, id ASC`
         ),
         pool.query(
@@ -164,6 +165,7 @@ router.get('/rooms/:id', async (req, res) => {
       `SELECT r.*, rc.name AS category_name, rc.tier_group, rc.description AS category_description,
               rc.bed_configuration, rc.area_sqft, rc.check_in_policy, rc.check_out_policy,
               p.name AS property_name, p.ownership_type, p.destination, p.location_address,
+              p.owner_availability_status, p.availability_notes,
               COALESCE((
                 SELECT json_agg(json_build_object('id', a.id, 'name', a.name, 'category', a.category))
                 FROM room_category_amenities rca JOIN room_amenities a ON a.id = rca.amenity_id
@@ -179,14 +181,27 @@ router.get('/rooms/:id', async (req, res) => {
       res.status(404).json({ error: 'Room not found' });
       return;
     }
-    const upcoming = await pool.query(
-      `SELECT check_in_date, check_out_date, status
-       FROM reservations
-       WHERE room_id = $1 AND status IN ('pending', 'confirmed', 'checked_in') AND check_out_date >= CURRENT_DATE
-       ORDER BY check_in_date ASC`,
-      [id]
-    );
-    res.json({ ...result.rows[0], bookedRanges: upcoming.rows });
+    const [upcoming, blockedProperty] = await Promise.all([
+      pool.query(
+        `SELECT check_in_date, check_out_date, status
+         FROM reservations
+         WHERE room_id = $1 AND status IN ('pending', 'confirmed', 'checked_in') AND check_out_date >= CURRENT_DATE
+         ORDER BY check_in_date ASC`,
+        [id]
+      ),
+      pool.query(
+        `SELECT to_char(calendar_date, 'YYYY-MM-DD') AS calendar_date, status, reason
+         FROM property_availability_calendar
+         WHERE property_id = $1 AND status IN ('blocked', 'not_available', 'temporarily_closed') AND calendar_date >= CURRENT_DATE
+         ORDER BY calendar_date ASC`,
+        [result.rows[0].property_id]
+      ),
+    ]);
+    res.json({
+      ...result.rows[0],
+      bookedRanges: upcoming.rows,
+      blockedPropertyDates: blockedProperty.rows,
+    });
   } catch (err) {
     console.error('Room detail error:', err);
     res.status(500).json({ error: 'Failed to load room details' });

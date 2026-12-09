@@ -6,7 +6,71 @@ export interface User {
   roleName: string;
   stakeholderGroup: string;
   permissions: string[];
+  roles?: string[];
   guestId?: number | null;
+}
+
+export interface MembershipBenefit {
+  id: number;
+  plan_id: number;
+  benefit_code: string;
+  benefit_name: string;
+  benefit_type: string;
+  description?: string;
+  discount_percent: number;
+  benefit_value?: string | null;
+  usage_limit?: number | null;
+  used_count?: number;
+  applicable_service: string;
+  eligible_room_categories?: number[];
+  reservation_priority: number;
+  upgrade_eligible: boolean;
+  renewal_eligible: boolean;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  booking_conditions?: string | null;
+  stackable_with_promo: boolean;
+  status: string;
+}
+
+export interface MembershipPlan {
+  id: number;
+  plan_code: string;
+  plan_name: string;
+  membership_type: 'guest' | 'property_owner' | 'investor';
+  tier: string;
+  tagline?: string;
+  description: string;
+  price: number;
+  currency: string;
+  duration_days: number;
+  duration_label: string;
+  benefits: string[];
+  eligibility_notes?: string;
+  sort_order: number;
+  status: string;
+  configuredBenefits?: MembershipBenefit[];
+}
+
+export interface MembershipRecord {
+  id: number;
+  membership_code: string;
+  user_id: number;
+  plan_id: number;
+  plan_name?: string;
+  plan_code?: string;
+  plan_price?: number;
+  duration_label?: string;
+  membership_type: 'guest' | 'property_owner' | 'investor';
+  tier: string;
+  status: string;
+  start_date?: string | null;
+  expiry_date?: string | null;
+  grace_period_days?: number;
+  renewal_date?: string | null;
+  payment_reference?: string | null;
+  qr_verification_token: string;
+  notes?: string | null;
 }
 
 export interface Property {
@@ -23,10 +87,12 @@ export interface Property {
   images: string[];
   base_nightly_rate: number;
   total_units: number;
-  is_flagship: boolean;
   onboarding_stage?: string;
   verification_status?: string;
   listing_status?: string;
+  owner_availability_status?: string;
+  availability_notes?: string;
+  is_flagship: boolean;
   owner_name?: string;
   owner_company?: string;
   aggregator_name?: string;
@@ -86,7 +152,10 @@ export interface Room {
   destination?: string;
   location_address?: string;
   amenities?: RoomAmenity[];
+  owner_availability_status?: string;
+  availability_notes?: string;
   bookedRanges?: Array<{ check_in_date: string; check_out_date: string; status: string }>;
+  blockedPropertyDates?: Array<{ calendar_date: string; status: string; reason?: string }>;
 }
 
 export interface FoodMenuItem {

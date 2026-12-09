@@ -563,6 +563,78 @@ export function HomeShowcase({ data }: { data: PublicOverviewData | null }) {
         </div>
       </section>
 
+      {/* BRINDHAVANAM MEMBERSHIP ECOSYSTEM (Three Participation Pathways) */}
+      <section className="border-t border-stone bg-forest-deep py-20 text-ivory">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ivory/15 pb-6">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.26em] text-gold">
+                Brindhavanam Membership
+              </p>
+              <h2 className="mt-2 font-serif text-4xl font-semibold text-ivory sm:text-5xl">
+                Stay More. Experience More. Belong to Brindhavanam.
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-stone">
+                Participate across three structured membership pathways—contributing property
+                inventory, unlocking paid hospitality privileges, or joining our vetted investor
+                governance program.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/membership"
+                className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-charcoal-obsidian hover:bg-gold-light"
+              >
+                <span>Explore Membership</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/membership/compare"
+                className="inline-flex items-center gap-2 rounded-full border border-ivory/30 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ivory hover:border-gold"
+              >
+                <span>Compare Pathways</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-ivory/15 bg-charcoal-obsidian/70 p-6">
+              <Building2 className="h-5 w-5 text-gold" />
+              <h3 className="mt-3 font-serif text-2xl font-semibold text-ivory">Property Owner Membership</h3>
+              <p className="mt-2 text-xs leading-relaxed text-stone">
+                Bring approved properties into the Brindhavanam network with full date-specific
+                calendar controls protecting confirmed guest reservations.
+              </p>
+              <Link to="/membership/owner-register" className="mt-4 inline-block text-xs font-semibold text-gold-light hover:underline">
+                Register Property →
+              </Link>
+            </div>
+            <div className="rounded-2xl border border-gold/60 bg-forest p-6 shadow-lg">
+              <Award className="h-5 w-5 text-gold" />
+              <h3 className="mt-3 font-serif text-2xl font-semibold text-ivory">Guest Membership (Standard · Gold · Premium)</h3>
+              <p className="mt-2 text-xs leading-relaxed text-ivory/90">
+                Enjoy database-configured accommodation discounts, dining &amp; wellness privileges,
+                priority support, and a digitally verifiable QR Member Card.
+              </p>
+              <Link to="/membership/join" className="mt-4 inline-block text-xs font-semibold text-gold-light hover:underline">
+                Explore Tiers &amp; Join →
+              </Link>
+            </div>
+            <div className="rounded-2xl border border-ivory/15 bg-charcoal-obsidian/70 p-6">
+              <ShieldCheck className="h-5 w-5 text-gold" />
+              <h3 className="mt-3 font-serif text-2xl font-semibold text-ivory">Investor Membership</h3>
+              <p className="mt-2 text-xs leading-relaxed text-stone">
+                Apply for structured capital participation reviewed through due diligence, executed
+                agreements, and confidential isolated reporting.
+              </p>
+              <Link to="/membership/investor-register" className="mt-4 inline-block text-xs font-semibold text-gold-light hover:underline">
+                Submit Investor Application →
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 13. Verified Guest Feedback & Sustainable Growth Loop */}
       <section className="border-t border-stone bg-ivory-warm py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

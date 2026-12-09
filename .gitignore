@@ -11,3 +11,4 @@ build/
 
 .vercel
 .env*
+*.docx

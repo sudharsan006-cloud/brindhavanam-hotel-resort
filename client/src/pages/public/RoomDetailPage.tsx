@@ -27,6 +27,7 @@ export function RoomDetailPage() {
   const [guestPhone, setGuestPhone] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [quote, setQuote] = useState<any>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'ok' | 'err'; text: string; ref?: string } | null>(null);
 
   useEffect(() => {
@@ -43,6 +44,16 @@ export function RoomDetailPage() {
       .catch(() => setRoom(null))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!room || !checkInDate || !checkOutDate) return;
+    apiFetch('/bookings/quote', {
+      method: 'POST',
+      body: JSON.stringify({ roomId: room.id, checkInDate, checkOutDate }),
+    })
+      .then(setQuote)
+      .catch(() => setQuote(null));
+  }, [room, checkInDate, checkOutDate, user]);
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -281,14 +292,46 @@ export function RoomDetailPage() {
                       />
                     </div>
 
+                    {(room.owner_availability_status && ['not_available', 'temporarily_closed'].includes(room.owner_availability_status)) && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                        Property owner availability is currently marked{' '}
+                        <strong>{room.owner_availability_status.replace(/_/g, ' ')}</strong>. Dates cannot accept new reservations while closed.
+                      </div>
+                    )}
+
+                    {(room.blockedPropertyDates && room.blockedPropertyDates.length > 0) && (
+                      <div className="rounded-xl border border-stone bg-ivory-warm p-3 text-[11px] text-charcoal-muted">
+                        <strong>Owner-Blocked Dates:</strong>{' '}
+                        {room.blockedPropertyDates.slice(0, 6).map((d) => d.calendar_date).join(', ')}
+                        {room.blockedPropertyDates.length > 6 ? '…' : ''}
+                      </div>
+                    )}
+
                     {nights > 0 && (
-                      <div className="rounded-xl bg-ivory-warm p-3 text-xs text-forest">
+                      <div className="space-y-1.5 rounded-xl bg-ivory-warm p-3 text-xs text-forest">
                         <div className="flex justify-between">
                           <span>Room Subtotal ({nights} nights)</span>
-                          <span className="font-mono">₹{(nights * Number(room.nightly_rate)).toLocaleString('en-IN')}</span>
+                          <span className="font-mono">₹{(quote?.baseSubtotal ?? nights * Number(room.nightly_rate)).toLocaleString('en-IN')}</span>
                         </div>
+                        {quote?.discountAmount > 0 && (
+                          <div className="flex justify-between text-emerald-800 font-semibold">
+                            <span>{quote.membershipBenefit?.bestBenefitName || `${quote.membershipBenefit?.tier} Privilege`}</span>
+                            <span className="font-mono">-₹{Number(quote.discountAmount).toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                        {quote && (
+                          <div className="flex justify-between border-t border-stone pt-1.5 font-semibold">
+                            <span>Est. Total (incl. {quote.taxRate}% tax)</span>
+                            <span className="font-mono">₹{Number(quote.grandTotal).toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                        {quote?.unavailableReason && (
+                          <p className="text-[11px] text-rose-700 font-semibold">{quote.unavailableReason}</p>
+                        )}
                         <p className="mt-1 text-[10px] text-charcoal-muted">
-                          No online card gateway required in MVP — reservation &amp; folio coordination is handled directly.
+                          {quote?.membershipBenefit?.eligible
+                            ? `Active Membership ${quote.membershipBenefit.membershipCode} benefits evaluated automatically.`
+                            : 'Sign in with an active Standard, Gold, or Premium Membership to apply member benefits automatically.'}
                         </p>
                       </div>
                     )}

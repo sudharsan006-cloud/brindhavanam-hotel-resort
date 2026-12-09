@@ -10,6 +10,7 @@ export interface AuthUser {
   roleName: string;
   stakeholderGroup: string;
   permissions: string[];
+  roles?: string[];
   guestId?: number | null;
 }
 

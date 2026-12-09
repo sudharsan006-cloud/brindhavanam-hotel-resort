@@ -42,6 +42,7 @@ export async function findAvailableRooms(params: AvailabilitySearchParams) {
       AND r.status <> 'out_of_service'
       AND r.status <> 'maintenance'
       AND p.listing_status = 'published'
+      AND p.owner_availability_status NOT IN ('not_available', 'temporarily_closed')
       AND r.guest_capacity >= $3
       AND ($4::int IS NULL OR r.category_id = $4)
       AND ($5::int IS NULL OR r.property_id = $5)
@@ -61,6 +62,14 @@ export async function findAvailableRooms(params: AvailabilitySearchParams) {
           AND ra.status IN ('blocked', 'maintenance', 'seasonal_hold')
           AND ra.date_from < $2::date
           AND ra.date_to > $1::date
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM property_availability_calendar pac
+        WHERE pac.property_id = p.id
+          AND pac.status IN ('blocked', 'not_available', 'temporarily_closed')
+          AND pac.calendar_date >= $1::date
+          AND pac.calendar_date < $2::date
       )
     ORDER BY p.is_flagship DESC, r.nightly_rate ASC, r.room_number ASC
   `;
@@ -95,7 +104,8 @@ export async function assertRoomBookable(
   };
 }> {
   const roomRes = await pool.query(
-    `SELECT r.id, r.property_id, r.nightly_rate, r.guest_capacity, r.status, r.is_bookable, r.room_name, p.listing_status
+    `SELECT r.id, r.property_id, r.nightly_rate, r.guest_capacity, r.status, r.is_bookable, r.room_name,
+            p.listing_status, p.owner_availability_status, p.name AS property_name
      FROM rooms r
      JOIN properties p ON p.id = r.property_id
      WHERE r.id = $1`,
@@ -123,6 +133,12 @@ export async function assertRoomBookable(
     return {
       ok: false,
       reason: 'Selected property is not currently published for booking.',
+    };
+  }
+  if (['not_available', 'temporarily_closed'].includes(room.owner_availability_status)) {
+    return {
+      ok: false,
+      reason: `${room.property_name} is currently marked '${room.owner_availability_status.replace(/_/g, ' ')}' by its property owner and cannot accept new bookings.`,
     };
   }
 
@@ -160,6 +176,26 @@ export async function assertRoomBookable(
     return {
       ok: false,
       reason: `Room is blocked during selected dates: ${blockRes.rows[0].reason || 'Unavailable'}.`,
+    };
+  }
+
+  const propBlockRes = await pool.query(
+    `SELECT to_char(calendar_date, 'YYYY-MM-DD') AS blocked_date, status, reason
+     FROM property_availability_calendar
+     WHERE property_id = $1
+       AND status IN ('blocked', 'not_available', 'temporarily_closed')
+       AND calendar_date >= $2::date
+       AND calendar_date < $3::date
+     ORDER BY calendar_date ASC
+     LIMIT 1`,
+    [room.property_id, checkIn, checkOut]
+  );
+
+  if ((propBlockRes.rowCount ?? 0) > 0) {
+    const b = propBlockRes.rows[0];
+    return {
+      ok: false,
+      reason: `Property dates are unavailable on ${b.blocked_date}${b.reason ? ` (${b.reason})` : ''}.`,
     };
   }
 
