@@ -14,17 +14,21 @@ export function MembershipVerifyPage() {
   const [query, setQuery] = useState(initialCode);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(Boolean(initialCode));
 
   const verify = async (code: string) => {
     const clean = code.trim();
     if (!clean) return;
     setError('');
     setResult(null);
+    setLoading(true);
     try {
       const res = await apiFetch(`/memberships/verify/${encodeURIComponent(clean)}`);
       setResult(res);
     } catch (err: any) {
       setError(err.message || 'Verification record not found.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -97,6 +101,12 @@ export function MembershipVerifyPage() {
             ))}
           </div>
         </form>
+
+        {loading && (
+          <div className="mt-6 rounded-2xl border border-stone bg-ivory-paper p-5 text-xs text-forest-soft">
+            Verifying digital membership credential <code className="font-mono font-semibold text-forest">{query}</code>...
+          </div>
+        )}
 
         {error && (
           <div className="mt-6 flex items-center gap-2 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-800">

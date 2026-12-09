@@ -21,11 +21,13 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [demos, setDemos] = useState<DemoAccount[]>([]);
+  const [demosLoaded, setDemosLoaded] = useState(false);
 
   useEffect(() => {
     apiFetch<DemoAccount[]>('/auth/demo-accounts')
       .then(setDemos)
-      .catch(() => setDemos([]));
+      .catch(() => setDemos([]))
+      .finally(() => setDemosLoaded(true));
   }, []);
 
   const submitLogin = async (targetEmail: string, targetPass: string) => {
@@ -108,51 +110,106 @@ export function LoginPage() {
               <Link to="/register" className="font-semibold text-forest hover:underline">
                 New Guest Registration →
               </Link>
-              <Link to="/partner-register" className="font-semibold text-gold-deep hover:underline">
-                Register Partner Property →
+              <Link to="/membership" className="font-semibold text-gold-deep hover:underline">
+                Membership Pathways →
+              </Link>
+              <Link to="/membership/owner-register" className="font-semibold text-forest hover:underline">
+                Owner Enrollment →
               </Link>
             </div>
           </div>
 
           <div className="rounded-2xl border border-stone bg-charcoal-obsidian p-6 text-ivory lg:col-span-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-gold">
-              Development Evaluation Directory
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-semibold">
-              Role-Based Access Test Accounts
-            </h2>
-            <p className="mt-1 text-xs text-stone">
-              Click any seeded stakeholder role below to verify RBAC permissions
-              immediately (Dev password: <code className="text-gold-light">Brindhavanam@2026</code>).
-            </p>
-            <div className="mt-4 max-h-96 space-y-2 overflow-y-auto pr-1">
-              {demos.length === 0 ? (
-                <div className="rounded-xl border border-ivory/15 bg-forest-deep/50 p-4 text-xs text-stone">
-                  <p className="font-semibold text-gold-light">Production Security Mode</p>
-                  <p className="mt-1 leading-relaxed">
-                    One-click demo credentials are hidden when <code className="text-gold-light">NODE_ENV=production</code>.
-                    Sign in using your registered credentials, or create a new Guest or Partner account.
-                  </p>
+            {!demosLoaded ? (
+              <p className="text-xs text-stone">Loading portal access directory...</p>
+            ) : demos.length > 0 ? (
+              <>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-gold">
+                  Development Evaluation Directory
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold">
+                  Role-Based Access Test Accounts
+                </h2>
+                <p className="mt-1 text-xs text-stone">
+                  Click any seeded stakeholder role below to verify RBAC permissions
+                  immediately (Dev password: <code className="text-gold-light">Brindhavanam@2026</code>).
+                </p>
+                <div className="mt-4 max-h-96 space-y-2 overflow-y-auto pr-1">
+                  {demos.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => submitLogin(acc.email, 'Brindhavanam@2026')}
+                      className="flex w-full items-center justify-between rounded-xl border border-ivory/10 bg-forest-deep/60 px-3.5 py-2.5 text-left text-xs transition hover:border-gold"
+                    >
+                      <div>
+                        <p className="font-semibold text-ivory">{acc.role_name}</p>
+                        <p className="text-[11px] text-stone/80">{acc.email}</p>
+                      </div>
+                      <span className="rounded-full border border-gold/30 px-2.5 py-0.5 font-mono text-[10px] text-gold-light">
+                        {acc.role_code}
+                      </span>
+                    </button>
+                  ))}
                 </div>
-              ) : (
-                demos.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => submitLogin(acc.email, 'Brindhavanam@2026')}
-                    className="flex w-full items-center justify-between rounded-xl border border-ivory/10 bg-forest-deep/60 px-3.5 py-2.5 text-left text-xs transition hover:border-gold"
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-gold">
+                  Production Security Mode
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold">
+                  Brindhavanam Ecosystem Portals
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-stone">
+                  One-click demo buttons are hidden in production. Sign in with your registered
+                  email and password, or apply through a membership pathway below.
+                </p>
+                <div className="mt-4 space-y-2.5">
+                  <Link
+                    to="/membership/join"
+                    className="flex items-center justify-between rounded-xl border border-ivory/10 bg-forest-deep/60 px-4 py-3 text-xs transition hover:border-gold"
                   >
                     <div>
-                      <p className="font-semibold text-ivory">{acc.role_name}</p>
-                      <p className="text-[11px] text-stone/80">{acc.email}</p>
+                      <p className="font-semibold text-ivory">Paid Guest Membership</p>
+                      <p className="text-[11px] text-stone/80">
+                        Standard, Gold &amp; Premium digital pass &amp; stay privileges
+                      </p>
                     </div>
-                    <span className="rounded-full border border-gold/30 px-2.5 py-0.5 font-mono text-[10px] text-gold-light">
-                      {acc.role_code}
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
+                    <span className="font-mono text-[10px] text-gold-light">Join →</span>
+                  </Link>
+                  <Link
+                    to="/membership/owner-register"
+                    className="flex items-center justify-between rounded-xl border border-ivory/10 bg-forest-deep/60 px-4 py-3 text-xs transition hover:border-gold"
+                  >
+                    <div>
+                      <p className="font-semibold text-ivory">Property Owner Network</p>
+                      <p className="text-[11px] text-stone/80">
+                        Submit accommodation estate &amp; manage date availability
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] text-gold-light">Apply →</span>
+                  </Link>
+                  <Link
+                    to="/membership/investor-register"
+                    className="flex items-center justify-between rounded-xl border border-ivory/10 bg-forest-deep/60 px-4 py-3 text-xs transition hover:border-gold"
+                  >
+                    <div>
+                      <p className="font-semibold text-ivory">Investor Membership</p>
+                      <p className="text-[11px] text-stone/80">
+                        Confidential application &amp; management due-diligence portal
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] text-gold-light">Enquire →</span>
+                  </Link>
+                  <div className="pt-1 text-right">
+                    <Link to="/membership/compare" className="text-[11px] font-semibold text-gold hover:underline">
+                      Compare All Membership Pathways →
+                    </Link>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </main>
